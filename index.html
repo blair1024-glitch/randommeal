@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>今天吃什麼？早中晚餐隨機選擇器</title>
+<style>
+  :root{
+    --bg:#fff8ef; --card:#ffffff; --ink:#2b2118; --muted:#8a7a6a;
+    --accent:#e8692c; --accent-soft:#fde3d3; --line:#f0e2d2;
+    --breakfast:#f2a33a; --lunch:#e8692c; --dinner:#7b4bd6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;
+    background:var(--bg);color:var(--ink);min-height:100vh;display:flex;justify-content:center;padding:24px 16px 48px}
+  .app{width:100%;max-width:520px}
+  h1{font-size:26px;margin:4px 0 4px;text-align:center;letter-spacing:1px}
+  .sub{text-align:center;color:var(--muted);font-size:14px;margin:0 0 20px}
+  .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:var(--line);padding:6px;border-radius:16px}
+  .tab{border:0;background:transparent;padding:12px 0;border-radius:12px;font-size:16px;font-weight:700;color:var(--muted);cursor:pointer;font-family:inherit;transition:.2s}
+  .tab.active{background:var(--card);color:var(--c);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+  .tab .emo{display:block;font-size:22px;margin-bottom:2px}
+  .stage{background:var(--card);border-radius:24px;margin-top:16px;padding:28px 20px 24px;text-align:center;box-shadow:0 6px 24px rgba(120,80,40,.08)}
+  .window{height:96px;overflow:hidden;border-radius:16px;background:var(--accent-soft);position:relative;display:flex;align-items:center;justify-content:center}
+  .window::before,.window::after{content:"";position:absolute;left:0;right:0;height:24px;z-index:1;pointer-events:none}
+  .window::before{top:0;background:linear-gradient(var(--accent-soft),transparent)}
+  .window::after{bottom:0;background:linear-gradient(transparent,var(--accent-soft))}
+  #result{font-size:34px;font-weight:800;color:var(--c);padding:0 12px;line-height:1.2}
+  #result.idle{font-size:20px;color:var(--muted);font-weight:600}
+  #result.pop{animation:pop .45s ease}
+  @keyframes pop{0%{transform:scale(.7)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+  .go{margin-top:20px;width:100%;border:0;border-radius:16px;padding:16px;font-size:20px;font-weight:800;color:#fff;background:var(--c);cursor:pointer;font-family:inherit;box-shadow:0 4px 0 rgba(0,0,0,.15);transition:transform .1s}
+  .go:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.15)}
+  .go:disabled{opacity:.6;cursor:wait}
+  .opts{display:flex;justify-content:center;gap:16px;margin-top:14px;font-size:14px;color:var(--muted);flex-wrap:wrap}
+  .opts label{display:flex;align-items:center;gap:6px;cursor:pointer}
+  .panel{background:var(--card);border-radius:20px;margin-top:16px;padding:18px 18px 14px;box-shadow:0 6px 24px rgba(120,80,40,.06)}
+  .panel h2{font-size:16px;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center}
+  .panel h2 small{font-weight:400;color:var(--muted);font-size:13px}
+  .add{display:flex;gap:8px}
+  .add input{flex:1;border:2px solid var(--line);border-radius:12px;padding:10px 12px;font-size:16px;font-family:inherit;outline:none}
+  .add input:focus{border-color:var(--c)}
+  .add button,.link{border:0;background:var(--c);color:#fff;border-radius:12px;padding:0 16px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .chip{display:inline-flex;align-items:center;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:6px 6px 6px 12px;font-size:14px}
+  .chip.hit{background:var(--c);color:#fff;border-color:var(--c)}
+  .chip button{border:0;background:transparent;color:inherit;opacity:.5;cursor:pointer;font-size:15px;width:22px;height:22px;border-radius:50%;line-height:1}
+  .chip button:hover{opacity:1;background:rgba(0,0,0,.08)}
+  .row-actions{display:flex;justify-content:flex-end;margin-top:12px}
+  .link{background:transparent;color:var(--muted);padding:4px 0;font-weight:400;font-size:13px;text-decoration:underline}
+  .history{list-style:none;padding:0;margin:0;font-size:14px}
+  .history li{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px dashed var(--line)}
+  .history li:last-child{border-bottom:0}
+  .history .t{color:var(--muted)}
+  .empty{color:var(--muted);font-size:14px;text-align:center;padding:8px 0}
+  footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <h1>🍱 今天吃什麼？</h1>
+  <p class="sub">選不出來就交給命運吧</p>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" data-meal="breakfast" style="--c:var(--breakfast)"><span class="emo">🌅</span>早餐</button>
+    <button class="tab" data-meal="lunch" style="--c:var(--lunch)"><span class="emo">☀️</span>午餐</button>
+    <button class="tab" data-meal="dinner" style="--c:var(--dinner)"><span class="emo">🌙</span>晚餐</button>
+  </div>
+
+  <div class="stage">
+    <div class="window"><div id="result" class="idle">按下按鈕開始抽</div></div>
+    <button class="go" id="go">🎲 幫我決定！</button>
+    <div class="opts">
+      <label><input type="checkbox" id="noRepeat" checked> 避開最近吃過的</label>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2><span id="listTitle">早餐清單</span><small id="count"></small></h2>
+    <div class="add">
+      <input id="newItem" placeholder="新增一個選項，例如：蛋餅" maxlength="20">
+      <button id="addBtn">加入</button>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="row-actions"><button class="link" id="reset">恢復預設清單</button></div>
+  </div>
+
+  <div class="panel">
+    <h2><span>最近抽到</span><button class="link" id="clearHist">清除紀錄</button></h2>
+    <ul class="history" id="history"></ul>
+  </div>
+
+  <footer>資料只存在你的瀏覽器裡</footer>
+</div>
+
+<script>
+const DEFAULTS = {
+  breakfast: ["蛋餅","鐵板麵","蘿蔔糕","飯糰","燒餅油條","豆漿 + 饅頭","三明治","漢堡","鮪魚吐司","蔥抓餅","水煎包","鹹豆漿","肉粥","厚片吐司","貝果","麥當勞早餐"],
+  lunch: ["排骨便當","雞腿便當","牛肉麵","滷肉飯","水餃","鍋貼","炒飯","義大利麵","拉麵","咖哩飯","丼飯","自助餐","越南河粉","泰式打拋豬","麻醬麵","壽司","沙拉","米粉湯"],
+  dinner: ["火鍋","燒肉","牛排","麻辣燙","熱炒","披薩","韓式炸雞","石鍋拌飯","鹹酥雞","日式定食","港式燒臘","酸菜白肉鍋","鐵板燒","印度咖哩","滷味","居酒屋","薑母鴨","夜市"]
+};
+const NAMES = {breakfast:"早餐", lunch:"午餐", dinner:"晚餐"};
+const KEY = "randommeal-v1";
+
+function load(){
+  try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && s.lists) return s; }catch(e){}
+  return { lists: JSON.parse(JSON.stringify(DEFAULTS)), history: [] };
+}
+let state = load();
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
+
+function mealByTime(){
+  const h = new Date().getHours();
+  if(h >= 4 && h < 10) return "breakfast";
+  if(h >= 10 && h < 15) return "lunch";
+  return "dinner";
+}
+let meal = mealByTime();
+let spinning = false;
+
+const $ = id => document.getElementById(id);
+const resultEl = $("result");
+
+function render(){
+  document.querySelectorAll(".tab").forEach(t=>{
+    const on = t.dataset.meal === meal;
+    t.classList.toggle("active", on);
+    if(on) $("app").style.setProperty("--c", getComputedStyle(t).getPropertyValue("--c"));
+  });
+  const list = state.lists[meal];
+  $("listTitle").textContent = NAMES[meal] + "清單";
+  $("count").textContent = list.length + " 個選項";
+  const chips = $("chips"); chips.innerHTML = "";
+  list.forEach((item,i)=>{
+    const c = document.createElement("span");
+    c.className = "chip"; c.dataset.item = item;
+    c.textContent = item;
+    const b = document.createElement("button");
+    b.textContent = "×"; b.title = "移除";
+    b.onclick = ()=>{ state.lists[meal].splice(i,1); save(); render(); };
+    c.appendChild(b); chips.appendChild(c);
+  });
+  const hist = $("history"); hist.innerHTML = "";
+  if(!state.history.length){ hist.innerHTML = '<li class="empty">還沒有紀錄</li>'; }
+  state.history.slice(0,8).forEach(h=>{
+    const li = document.createElement("li");
+    const d = new Date(h.at);
+    li.innerHTML = `<span></span><span class="t"></span>`;
+    li.children[0].textContent = (h.meal==="breakfast"?"🌅 ":h.meal==="lunch"?"☀️ ":"🌙 ") + h.item;
+    li.children[1].textContent = `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+    hist.appendChild(li);
+  });
+}
+
+function pick(){
+  const list = state.lists[meal];
+  if(!list.length) return null;
+  let pool = list;
+  if($("noRepeat").checked){
+    const recent = state.history.filter(h=>h.meal===meal).slice(0,3).map(h=>h.item);
+    const filtered = list.filter(x=>!recent.includes(x));
+    if(filtered.length) pool = filtered;
+  }
+  return pool[Math.floor(Math.random()*pool.length)];
+}
+
+function spin(){
+  if(spinning) return;
+  const list = state.lists[meal];
+  if(!list.length){ resultEl.className="idle"; resultEl.textContent="清單是空的，先加點選項吧"; return; }
+  const final = pick();
+  spinning = true; $("go").disabled = true;
+  resultEl.className = "";
+  let n = 0, total = 22;
+  const tick = ()=>{
+    n++;
+    if(n < total){
+      resultEl.textContent = list[Math.floor(Math.random()*list.length)];
+      setTimeout(tick, 40 + n*n*0.6);
+    }else{
+      resultEl.textContent = final;
+      resultEl.classList.add("pop");
+      state.history.unshift({meal, item:final, at:Date.now()});
+      state.history = state.history.slice(0,30);
+      save(); render();
+      document.querySelectorAll(".chip").forEach(c=>c.classList.toggle("hit", c.dataset.item===final));
+      spinning = false; $("go").disabled = false;
+    }
+  };
+  tick();
+}
+
+function add(){
+  const v = $("newItem").value.trim();
+  if(!v) return;
+  if(!state.lists[meal].includes(v)) state.lists[meal].push(v);
+  $("newItem").value = ""; save(); render();
+}
+
+document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{
+  if(spinning) return;
+  meal = t.dataset.meal; resultEl.className="idle"; resultEl.textContent="按下按鈕開始抽"; render();
+});
+$("go").onclick = spin;
+$("addBtn").onclick = add;
+$("newItem").addEventListener("keydown", e=>{ if(e.key==="Enter") add(); });
+$("reset").onclick = ()=>{
+  if(confirm(`要把${NAMES[meal]}清單恢復成預設嗎？`)){ state.lists[meal] = [...DEFAULTS[meal]]; save(); render(); }
+};
+$("clearHist").onclick = ()=>{ state.history = []; save(); render(); };
+
+render();
+</script>
+</body>
+</html>
