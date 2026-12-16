@@ -4,6 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>今天吃什麼？早中晚餐隨機選擇器</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#e8692c">
+<meta name="apple-mobile-web-app-title" content="今天吃什麼">
 <style>
   :root{
     --bg:#fff8ef; --card:#ffffff; --ink:#2b2118; --muted:#8a7a6a;
@@ -15,6 +21,8 @@
     background:var(--bg);color:var(--ink);min-height:100vh;display:flex;justify-content:center;padding:24px 16px 48px}
   .app{width:100%;max-width:520px}
   h1{font-size:26px;margin:4px 0 4px;text-align:center;letter-spacing:1px}
+  h1{display:flex;align-items:center;justify-content:center;gap:10px}
+  .logo{width:40px;height:40px;border-radius:10px;box-shadow:0 3px 10px rgba(227,88,42,.3)}
   .sub{text-align:center;color:var(--muted);font-size:14px;margin:0 0 20px}
   .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:var(--line);padding:6px;border-radius:16px}
   .tab{border:0;background:transparent;padding:12px 0;border-radius:12px;font-size:16px;font-weight:700;color:var(--muted);cursor:pointer;font-family:inherit;transition:.2s}
@@ -58,7 +66,7 @@
 </head>
 <body>
 <div class="app" id="app">
-  <h1>🍱 今天吃什麼？</h1>
+  <h1><img src="icon.svg" alt="" class="logo">今天吃什麼？</h1>
   <p class="sub">選不出來就交給命運吧</p>
 
   <div class="tabs" role="tablist">
