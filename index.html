@@ -91,6 +91,9 @@
   .credit{position:absolute;top:12px;right:14px;font-size:10px;color:rgba(255,255,255,.85);background:rgba(0,0,0,.25);
     padding:3px 8px;border-radius:999px;text-decoration:none;opacity:0;transition:opacity .4s}
   .hero.has-photo .credit{opacity:1}
+  .swap{position:absolute;top:12px;left:14px;border:0;font:inherit;font-size:12px;font-weight:700;color:#fff;cursor:pointer;
+    background:rgba(0,0,0,.28);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);padding:5px 11px;border-radius:999px;display:none}
+  .hero.done:not(.fetching) .swap{display:block}
   .loading{position:absolute;top:14px;left:14px;width:22px;height:22px;border:3px solid rgba(255,255,255,.4);border-top-color:#fff;
     border-radius:50%;animation:spin .8s linear infinite;display:none}
   .hero.fetching .loading{display:block}
@@ -183,7 +186,8 @@
     <div class="photo" id="photo"></div>
     <div class="shade"></div>
     <div class="loading"></div>
-    <a class="credit" id="credit" target="_blank" rel="noopener">📷 Wikimedia Commons</a>
+    <a class="credit" id="credit" target="_blank" rel="noopener">📷 Wikimedia</a>
+    <button class="swap" id="swap">🔄 換張圖</button>
     <div class="label">
       <div class="tag" id="tag">今日早餐</div>
       <div class="name" id="name"></div>
@@ -225,15 +229,27 @@ const DEFAULTS = {
 // 預設選項對應的維基百科查詢詞（找照片用）
 const PHOTO_QUERY = {
   "豆漿 + 饅頭":"饅頭","鮪魚吐司":"三明治","厚片吐司":"吐司","麥當勞早餐":"滿福堡","肉粥":"粥",
-  "排骨便當":"排骨飯","雞腿便當":"便當","丼飯":"丼","泰式打拋豬":"打拋豬","熱炒":"快炒",
+  "排骨便當":"排骨便當","雞腿便當":"便當","丼飯":"丼","泰式打拋豬":"打拋豬","熱炒":"快炒",
   "鹹酥雞":"鹽酥雞","日式定食":"定食","港式燒臘":"燒味","夜市":"台灣夜市","燒肉":"燒肉","印度咖哩":"咖哩"
+};
+// 對應的英文維基條目（可給多個，依序嘗試）
+const EN_TITLE = {
+  "蛋餅":"Danbing","蘿蔔糕":"Turnip cake","飯糰":["Fan tuan","Onigiri"],"燒餅油條":["Youtiao","Shaobing"],
+  "豆漿 + 饅頭":"Mantou","三明治":"Sandwich","漢堡":"Hamburger","鮪魚吐司":"Tuna fish sandwich","蔥抓餅":"Scallion pancake",
+  "水煎包":"Shengjian mantou","肉粥":"Congee","厚片吐司":"Toast","貝果":"Bagel","麥當勞早餐":"Egg McMuffin",
+  "牛肉麵":"Beef noodle soup","滷肉飯":"Lu rou fan","水餃":"Jiaozi","鍋貼":"Guotie","炒飯":"Fried rice",
+  "義大利麵":"Spaghetti","拉麵":"Ramen","咖哩飯":"Japanese curry","丼飯":"Donburi","自助餐":"Economy rice",
+  "越南河粉":"Pho","泰式打拋豬":"Phat kaphrao","壽司":"Sushi","沙拉":"Salad","雞腿便當":"Bento",
+  "火鍋":"Hot pot","燒肉":"Yakiniku","牛排":"Steak","麻辣燙":"Malatang","披薩":"Pizza",
+  "韓式炸雞":"Korean fried chicken","石鍋拌飯":"Bibimbap","鹹酥雞":"Taiwanese fried chicken","日式定食":"Teishoku",
+  "港式燒臘":"Siu mei","鐵板燒":"Teppanyaki","印度咖哩":"Curry","滷味":"Lou mei","居酒屋":"Izakaya","夜市":"Night markets in Taiwan"
 };
 const META = {
   breakfast:{name:"早餐", emoji:["🍳","🥪","🥐","🥞"], greet:"早安！來份元氣早餐吧"},
   lunch:    {name:"午餐", emoji:["🍱","🍜","🍛","🍝"], greet:"午安！中午吃什麼好呢"},
   dinner:   {name:"晚餐", emoji:["🍲","🥩","🍕","🍣"], greet:"晚安！犒賞一下今天的自己"}
 };
-const KEY = "randommeal-v1", PKEY = "randommeal-photos-v1";
+const KEY = "randommeal-v1", PKEY = "randommeal-photos-v2";
 
 function load(k, fb){ try{ const v = JSON.parse(localStorage.getItem(k)); return v ?? fb; }catch(e){ return fb; } }
 function store(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
@@ -252,26 +268,76 @@ function mealByTime(){
 }
 let meal = mealByTime(), spinning = false, current = null;
 
-/* ---------- 照片 ---------- */
-const API = "https://zh.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=pageimages|info&inprop=url&piprop=thumbnail&pithumbsize=900&redirects=1";
+/* ---------- 照片（多來源依序尋找） ----------
+   1. 英文維基（預設選項有對照的英文條目，圖片涵蓋率最高）
+   2. 中文維基條目代表圖
+   3. Wikidata 的「圖像」屬性
+   4. Wikimedia Commons 圖庫搜尋（幾乎都找得到）
+*/
+const UA = "&format=json&origin=*";
 async function getJSON(url){
-  const ctl = new AbortController(); const t = setTimeout(()=>ctl.abort(), 7000);
-  try{ const r = await fetch(url, {signal:ctl.signal}); return await r.json(); } finally { clearTimeout(t); }
+  const ctl = new AbortController(); const t = setTimeout(()=>ctl.abort(), 8000);
+  try{ const r = await fetch(url, {signal:ctl.signal}); if(!r.ok) throw new Error(r.status); return await r.json(); }
+  finally { clearTimeout(t); }
 }
-function bestPage(data){
-  const pages = Object.values(data?.query?.pages || {}).filter(p => p.thumbnail);
-  pages.sort((a,b)=>(a.index ?? 0)-(b.index ?? 0));
-  return pages[0] ? { src: pages[0].thumbnail.source, page: pages[0].fullurl } : null;
+const enc = encodeURIComponent;
+const filePath = f => ({ src:`https://commons.wikimedia.org/wiki/Special:FilePath/${enc(f)}?width=900`, page:`https://commons.wikimedia.org/wiki/File:${enc(f)}` });
+
+async function wikiExact(lang, titles){
+  const list = [].concat(titles);
+  const d = await getJSON(`https://${lang}.wikipedia.org/w/api.php?action=query${UA}&prop=pageimages|info&inprop=url&piprop=thumbnail&pithumbsize=900&redirects=1&titles=${enc(list.join("|"))}`);
+  const q = d.query || {}, map = t => {
+    (q.normalized||[]).forEach(n=>{ if(n.from===t) t=n.to; });
+    (q.redirects||[]).forEach(r=>{ if(r.from===t) t=r.to; });
+    return t;
+  };
+  const pages = Object.values(q.pages || {});
+  for(const t of list){
+    const p = pages.find(p => p.title === map(t));
+    if(p && p.thumbnail) return { src:p.thumbnail.source, page:p.fullurl };
+  }
+  return null;
 }
+async function wikidataImage(q){
+  const s = await getJSON(`https://www.wikidata.org/w/api.php?action=wbsearchentities${UA}&language=zh&uselang=zh-tw&type=item&limit=4&search=${enc(q)}`);
+  const ids = (s.search||[]).map(x=>x.id); if(!ids.length) return null;
+  const e = await getJSON(`https://www.wikidata.org/w/api.php?action=wbgetentities${UA}&props=claims&ids=${ids.join("|")}`);
+  for(const id of ids){
+    const f = e.entities?.[id]?.claims?.P18?.[0]?.mainsnak?.datavalue?.value;
+    if(f) return filePath(f);
+  }
+  return null;
+}
+const commonsMem = {};
+async function commonsSearch(q){
+  if(commonsMem[q]) return commonsMem[q];
+  const d = await getJSON(`https://commons.wikimedia.org/w/api.php?action=query${UA}&generator=search&gsrnamespace=6&gsrlimit=15&gsrsearch=${enc(q + " filetype:bitmap")}&prop=imageinfo&iiprop=url|mime&iiurlwidth=900`);
+  const list = Object.values(d.query?.pages || {})
+    .sort((a,b)=>(a.index??0)-(b.index??0))
+    .map(p=>p.imageinfo?.[0]).filter(i=>i && /jpe?g|png|webp/.test(i.mime||""))
+    .map(i=>({ src:i.thumburl || i.url, page:i.descriptionurl }));
+  commonsMem[q] = list; return list;
+}
+const queryOf = item => PHOTO_QUERY[item] || item.replace(/[（(].*?[)）]/g,"").split(/[+＋、/]/)[0].trim();
+
 async function fetchPhoto(item){
-  if(item in photoCache) return photoCache[item];
-  const q = PHOTO_QUERY[item] || item.replace(/[（(].*?[)）]/g,"").split(/[+＋、/]/)[0].trim();
-  let res = null;
-  try{
-    res = bestPage(await getJSON(`${API}&titles=${encodeURIComponent(q)}`));
-    if(!res) res = bestPage(await getJSON(`${API}&generator=search&gsrnamespace=0&gsrlimit=6&gsrsearch=${encodeURIComponent(q)}`));
-  }catch(e){ return null; }           // 網路失敗不寫入快取，下次再試
-  photoCache[item] = res; store(PKEY, photoCache);
+  const c = photoCache[item];
+  if(c){ if(c.src) return c; if(Date.now() - (c.at||0) < 864e5) return null; }   // 找不到的一天後重試
+  const zh = queryOf(item);
+  const steps = [
+    EN_TITLE[item] && (()=>wikiExact("en", EN_TITLE[item])),
+    ()=>wikiExact("zh", zh),
+    ()=>wikidataImage(zh),
+    ()=>commonsSearch(zh).then(l=>l[0] || null),
+    zh !== item && (()=>commonsSearch(item).then(l=>l[0] || null)),
+  ].filter(Boolean);
+  let res = null, reached = false;
+  for(const step of steps){
+    try{ res = await step(); reached = true; if(res) break; }catch(e){}
+  }
+  if(!reached) return null;                       // 完全連不上網就不寫快取
+  photoCache[item] = res ? { ...res, at:Date.now() } : { src:null, at:Date.now() };
+  store(PKEY, photoCache);
   return res;
 }
 function preload(src){ return new Promise(ok=>{ const i = new Image(); i.onload = ()=>ok(true); i.onerror = ()=>ok(false); i.src = src; }); }
@@ -380,12 +446,41 @@ async function spin(){
   const p = await photoP;
   if(current !== final) return;                 // 已經又抽了下一個
   hero.classList.remove("fetching");
-  if(p){
-    $("photo").style.backgroundImage = `url("${p.src}")`;
-    $("credit").href = p.page || "https://commons.wikimedia.org/";
-    hero.classList.add("has-photo");
-    render();
+  showPhoto(p);
+}
+
+function showPhoto(p){
+  $("swap").textContent = p ? "🔄 換張圖" : "🔍 找照片";
+  if(!p) return;
+  $("photo").style.backgroundImage = `url("${p.src}")`;
+  $("credit").href = p.page || "https://commons.wikimedia.org/";
+  hero.classList.add("has-photo");
+  render();
+}
+
+// 照片不對？從 Commons 圖庫換下一張，選定的會記住
+async function swapPhoto(){
+  const item = current; if(!item) return;
+  hero.classList.add("fetching");
+  let list = [];
+  try{
+    const q = queryOf(item);
+    list = await commonsSearch(q);
+    if(q !== item) list = list.concat(await commonsSearch(item));
+  }catch(e){}
+  const seen = new Set(); list = list.filter(x => !seen.has(x.src) && seen.add(x.src));
+  const cur = photoCache[item]?.src;
+  const i = list.findIndex(x => x.src === cur);
+  let next = null;
+  for(let k = 1; k <= list.length; k++){
+    const cand = list[(i + k + list.length) % list.length];
+    if(cand.src !== cur && await preload(cand.src)){ next = cand; break; }
   }
+  if(current !== item) return;
+  hero.classList.remove("fetching");
+  if(!next){ $("hint").textContent = "找不到其他照片了 😢"; return; }
+  photoCache[item] = { ...next, at:Date.now() }; store(PKEY, photoCache);
+  showPhoto(next);
 }
 
 function add(){
@@ -399,6 +494,7 @@ document.querySelectorAll(".tab").forEach(t => t.onclick = ()=>{
   meal = t.dataset.meal; setIdle(); render();
 });
 $("go").onclick = spin;
+$("swap").onclick = swapPhoto;
 $("addBtn").onclick = add;
 $("newItem").addEventListener("keydown", e => { if(e.key === "Enter") add(); });
 $("reset").onclick = ()=>{ if(confirm(`要把${META[meal].name}清單恢復成預設嗎？`)){ state.lists[meal] = [...DEFAULTS[meal]]; save(); render(); } };
