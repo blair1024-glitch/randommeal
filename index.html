@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>今天吃什麼？早中晚餐隨機選擇器</title>
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -10,96 +10,211 @@
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#e8692c">
 <meta name="apple-mobile-web-app-title" content="今天吃什麼">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
   :root{
-    --bg:#fff8ef; --card:#ffffff; --ink:#2b2118; --muted:#8a7a6a;
-    --accent:#e8692c; --accent-soft:#fde3d3; --line:#f0e2d2;
-    --breakfast:#f2a33a; --lunch:#e8692c; --dinner:#7b4bd6;
+    --ink:#2a1f17; --muted:#8c7b6b; --line:rgba(120,80,40,.12);
+    --card:rgba(255,255,255,.82);
+    --c1:#f6a23a; --c2:#e8692c; --tint:#fff3e3;
+    --radius:28px;
   }
-  *{box-sizing:border-box}
-  body{margin:0;font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;
-    background:var(--bg);color:var(--ink);min-height:100vh;display:flex;justify-content:center;padding:24px 16px 48px}
-  .app{width:100%;max-width:520px}
-  h1{font-size:26px;margin:4px 0 4px;text-align:center;letter-spacing:1px}
-  h1{display:flex;align-items:center;justify-content:center;gap:10px}
-  .logo{width:40px;height:40px;border-radius:10px;box-shadow:0 3px 10px rgba(227,88,42,.3)}
-  .sub{text-align:center;color:var(--muted);font-size:14px;margin:0 0 20px}
-  .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:var(--line);padding:6px;border-radius:16px}
-  .tab{border:0;background:transparent;padding:12px 0;border-radius:12px;font-size:16px;font-weight:700;color:var(--muted);cursor:pointer;font-family:inherit;transition:.2s}
-  .tab.active{background:var(--card);color:var(--c);box-shadow:0 2px 8px rgba(0,0,0,.08)}
-  .tab .emo{display:block;font-size:22px;margin-bottom:2px}
-  .stage{background:var(--card);border-radius:24px;margin-top:16px;padding:28px 20px 24px;text-align:center;box-shadow:0 6px 24px rgba(120,80,40,.08)}
-  .window{height:96px;overflow:hidden;border-radius:16px;background:var(--accent-soft);position:relative;display:flex;align-items:center;justify-content:center}
-  .window::before,.window::after{content:"";position:absolute;left:0;right:0;height:24px;z-index:1;pointer-events:none}
-  .window::before{top:0;background:linear-gradient(var(--accent-soft),transparent)}
-  .window::after{bottom:0;background:linear-gradient(transparent,var(--accent-soft))}
-  #result{font-size:34px;font-weight:800;color:var(--c);padding:0 12px;line-height:1.2}
-  #result.idle{font-size:20px;color:var(--muted);font-weight:600}
-  #result.pop{animation:pop .45s ease}
-  @keyframes pop{0%{transform:scale(.7)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
-  .go{margin-top:20px;width:100%;border:0;border-radius:16px;padding:16px;font-size:20px;font-weight:800;color:#fff;background:var(--c);cursor:pointer;font-family:inherit;box-shadow:0 4px 0 rgba(0,0,0,.15);transition:transform .1s}
-  .go:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.15)}
-  .go:disabled{opacity:.6;cursor:wait}
-  .opts{display:flex;justify-content:center;gap:16px;margin-top:14px;font-size:14px;color:var(--muted);flex-wrap:wrap}
-  .opts label{display:flex;align-items:center;gap:6px;cursor:pointer}
-  .panel{background:var(--card);border-radius:20px;margin-top:16px;padding:18px 18px 14px;box-shadow:0 6px 24px rgba(120,80,40,.06)}
-  .panel h2{font-size:16px;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center}
-  .panel h2 small{font-weight:400;color:var(--muted);font-size:13px}
+  body[data-meal="breakfast"]{ --c1:#ffc24b; --c2:#f28a1f; --tint:#fff6df; }
+  body[data-meal="lunch"]    { --c1:#ff8a4c; --c2:#e2482b; --tint:#ffece3; }
+  body[data-meal="dinner"]   { --c1:#8f6bf0; --c2:#4b3bb8; --tint:#efeaff; }
+
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0}
+  body{
+    font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+    color:var(--ink); min-height:100vh;
+    background:
+      radial-gradient(1200px 600px at 10% -10%, color-mix(in srgb, var(--c1) 35%, transparent), transparent 60%),
+      radial-gradient(900px 500px at 110% 10%, color-mix(in srgb, var(--c2) 22%, transparent), transparent 60%),
+      var(--tint);
+    background-attachment:fixed;
+    transition:background-color .5s;
+    padding:max(20px, env(safe-area-inset-top)) 16px 48px;
+  }
+  .app{max-width:480px;margin:0 auto}
+
+  /* header */
+  header{display:flex;align-items:center;gap:12px;margin:4px 4px 18px}
+  header img{width:48px;height:48px;border-radius:14px;box-shadow:0 6px 16px rgba(0,0,0,.15)}
+  header h1{margin:0;font-size:24px;font-weight:900;letter-spacing:.5px}
+  header p{margin:2px 0 0;font-size:13px;color:var(--muted)}
+
+  /* tabs */
+  .tabs{position:relative;display:grid;grid-template-columns:repeat(3,1fr);
+    background:rgba(255,255,255,.6);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    border:1px solid rgba(255,255,255,.8);border-radius:20px;padding:5px;box-shadow:0 4px 18px rgba(80,50,20,.06)}
+  .pill{position:absolute;top:5px;bottom:5px;left:5px;width:calc((100% - 10px)/3);border-radius:15px;
+    background:linear-gradient(135deg,var(--c1),var(--c2));box-shadow:0 6px 16px color-mix(in srgb,var(--c2) 40%,transparent);
+    transition:transform .35s cubic-bezier(.4,1.4,.5,1), background .4s}
+  .tab{position:relative;z-index:1;border:0;background:none;padding:10px 0;font:inherit;font-size:15px;font-weight:700;
+    color:var(--muted);cursor:pointer;transition:color .3s;display:flex;align-items:center;justify-content:center;gap:6px}
+  .tab.active{color:#fff}
+  .tab .e{font-size:18px}
+
+  /* hero card */
+  .hero{position:relative;margin-top:16px;border-radius:var(--radius);overflow:hidden;aspect-ratio:4/3.4;
+    background:linear-gradient(145deg,var(--c1),var(--c2));
+    box-shadow:0 18px 40px color-mix(in srgb,var(--c2) 30%,transparent), 0 2px 6px rgba(0,0,0,.08);
+    transition:background .4s}
+  .hero .photo{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;transform:scale(1.08);
+    transition:opacity .6s ease, transform 1.2s ease}
+  .hero.has-photo .photo{opacity:1;transform:scale(1)}
+  .hero .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 35%,rgba(0,0,0,.65) 100%);opacity:0;transition:opacity .5s}
+  .hero.has-photo .shade{opacity:1}
+  .hero .deco{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:120px;
+    filter:drop-shadow(0 10px 20px rgba(0,0,0,.18));transition:opacity .4s}
+  .hero .deco span{animation:float 3.2s ease-in-out infinite}
+  @keyframes float{50%{transform:translateY(-10px) rotate(-4deg)}}
+  .hero.spinning .deco,.hero.done .deco{opacity:0}
+  .hero .bubbles{position:absolute;inset:0;pointer-events:none;opacity:.25;
+    background:
+      radial-gradient(circle at 15% 20%,#fff 0 18px,transparent 19px),
+      radial-gradient(circle at 85% 30%,#fff 0 10px,transparent 11px),
+      radial-gradient(circle at 75% 85%,#fff 0 26px,transparent 27px),
+      radial-gradient(circle at 28% 52%,#fff 0 8px,transparent 9px)}
+  .hero.has-photo .bubbles{opacity:0}
+  .label{position:absolute;left:22px;right:22px;bottom:20px;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.25)}
+  .label .tag{display:inline-block;font-size:12px;font-weight:700;letter-spacing:1px;background:rgba(255,255,255,.25);
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);padding:4px 10px;border-radius:999px;margin-bottom:8px}
+  .label .name{font-size:40px;font-weight:900;line-height:1.15;word-break:break-all}
+  .label .hint{font-size:15px;opacity:.9;font-weight:500}
+  .hero.spinning .label{bottom:50%;transform:translateY(50%);text-align:center}
+  .hero.spinning .name{font-size:44px}
+  .hero.done .name{animation:pop .5s cubic-bezier(.3,1.6,.5,1)}
+  @keyframes pop{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
+  .credit{position:absolute;top:12px;right:14px;font-size:10px;color:rgba(255,255,255,.85);background:rgba(0,0,0,.25);
+    padding:3px 8px;border-radius:999px;text-decoration:none;opacity:0;transition:opacity .4s}
+  .hero.has-photo .credit{opacity:1}
+  .loading{position:absolute;top:14px;left:14px;width:22px;height:22px;border:3px solid rgba(255,255,255,.4);border-top-color:#fff;
+    border-radius:50%;animation:spin .8s linear infinite;display:none}
+  .hero.fetching .loading{display:block}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* actions */
+  .actions{display:grid;grid-template-columns:1fr auto;gap:10px;margin-top:16px}
+  .go{border:0;border-radius:20px;padding:18px;font:inherit;font-size:19px;font-weight:900;color:#fff;cursor:pointer;
+    background:linear-gradient(135deg,var(--c1),var(--c2));letter-spacing:1px;
+    box-shadow:0 10px 24px color-mix(in srgb,var(--c2) 40%,transparent), inset 0 -3px 0 rgba(0,0,0,.12);transition:transform .12s, filter .2s}
+  .go:hover{filter:brightness(1.05)}
+  .go:active{transform:scale(.97)}
+  .go:disabled{filter:saturate(.6);cursor:wait}
+  .map{display:flex;align-items:center;justify-content:center;gap:6px;padding:0 18px;border-radius:20px;text-decoration:none;
+    background:#fff;color:var(--c2);font-weight:700;font-size:15px;box-shadow:0 6px 18px rgba(80,50,20,.08);
+    opacity:.4;pointer-events:none;transition:opacity .3s}
+  .map.on{opacity:1;pointer-events:auto}
+
+  .toggle{display:flex;align-items:center;justify-content:center;gap:10px;margin:14px 0 4px;font-size:14px;color:var(--muted);cursor:pointer;user-select:none}
+  .toggle input{display:none}
+  .sw{width:42px;height:24px;border-radius:999px;background:#d9cdc0;position:relative;transition:background .25s}
+  .sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .25s}
+  .toggle input:checked + .sw{background:var(--c2)}
+  .toggle input:checked + .sw::after{transform:translateX(18px)}
+
+  /* panels */
+  .panel{margin-top:16px;background:var(--card);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+    border:1px solid rgba(255,255,255,.9);border-radius:24px;padding:18px;box-shadow:0 8px 28px rgba(80,50,20,.06)}
+  .panel-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .panel-h h2{margin:0;font-size:16px;font-weight:900}
+  .panel-h small{color:var(--muted);font-size:13px}
   .add{display:flex;gap:8px}
-  .add input{flex:1;border:2px solid var(--line);border-radius:12px;padding:10px 12px;font-size:16px;font-family:inherit;outline:none}
-  .add input:focus{border-color:var(--c)}
-  .add button,.link{border:0;background:var(--c);color:#fff;border-radius:12px;padding:0 16px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit}
-  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-  .chip{display:inline-flex;align-items:center;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:6px 6px 6px 12px;font-size:14px}
-  .chip.hit{background:var(--c);color:#fff;border-color:var(--c)}
-  .chip button{border:0;background:transparent;color:inherit;opacity:.5;cursor:pointer;font-size:15px;width:22px;height:22px;border-radius:50%;line-height:1}
-  .chip button:hover{opacity:1;background:rgba(0,0,0,.08)}
-  .row-actions{display:flex;justify-content:flex-end;margin-top:12px}
-  .link{background:transparent;color:var(--muted);padding:4px 0;font-weight:400;font-size:13px;text-decoration:underline}
-  .history{list-style:none;padding:0;margin:0;font-size:14px}
-  .history li{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px dashed var(--line)}
-  .history li:last-child{border-bottom:0}
-  .history .t{color:var(--muted)}
-  .empty{color:var(--muted);font-size:14px;text-align:center;padding:8px 0}
-  footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
+  .add input{flex:1;min-width:0;border:2px solid var(--line);background:#fff;border-radius:14px;padding:11px 14px;font:inherit;font-size:16px;outline:none;transition:border-color .2s}
+  .add input:focus{border-color:var(--c2)}
+  .add button{border:0;border-radius:14px;padding:0 18px;font:inherit;font-weight:700;color:#fff;background:var(--c2);cursor:pointer}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;max-height:220px;overflow:auto;padding:2px 2px 6px}
+  .chip{display:inline-flex;align-items:center;gap:2px;background:#fff;border:1px solid var(--line);border-radius:999px;
+    padding:6px 4px 6px 13px;font-size:14px;transition:all .25s}
+  .chip.hit{background:var(--c2);color:#fff;border-color:var(--c2);box-shadow:0 4px 12px color-mix(in srgb,var(--c2) 35%,transparent)}
+  .chip button{border:0;background:none;color:inherit;opacity:.4;cursor:pointer;width:24px;height:24px;border-radius:50%;font-size:16px;line-height:1}
+  .chip button:hover{opacity:1;background:rgba(0,0,0,.06)}
+  .textbtn{border:0;background:none;color:var(--muted);font:inherit;font-size:13px;cursor:pointer;padding:4px 0}
+  .textbtn:hover{color:var(--c2)}
+  .foot-actions{display:flex;justify-content:flex-end;margin-top:10px}
+
+  .history{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+  .history li{display:flex;align-items:center;gap:12px}
+  .thumb{width:46px;height:46px;border-radius:14px;flex:none;background:linear-gradient(135deg,var(--c1),var(--c2));
+    background-size:cover;background-position:center;display:flex;align-items:center;justify-content:center;font-size:22px}
+  .history .n{font-weight:700;font-size:15px}
+  .history .t{font-size:12px;color:var(--muted)}
+  .empty{color:var(--muted);font-size:14px;text-align:center;padding:6px 0}
+
+  footer{text-align:center;color:var(--muted);font-size:12px;margin-top:22px;line-height:1.7}
+  footer a{color:inherit}
+
+  /* confetti */
+  .confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}
+  .confetti i{position:absolute;top:38%;left:50%;width:10px;height:14px;border-radius:3px;opacity:0;
+    animation:burst 1.3s cubic-bezier(.2,.7,.4,1) forwards}
+  @keyframes burst{
+    0%{opacity:1;transform:translate(0,0) rotate(0)}
+    100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(var(--r))}
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{animation:none!important;transition:none!important}
+  }
 </style>
 </head>
-<body>
-<div class="app" id="app">
-  <h1><img src="icon.svg" alt="" class="logo">今天吃什麼？</h1>
-  <p class="sub">選不出來就交給命運吧</p>
-
-  <div class="tabs" role="tablist">
-    <button class="tab" data-meal="breakfast" style="--c:var(--breakfast)"><span class="emo">🌅</span>早餐</button>
-    <button class="tab" data-meal="lunch" style="--c:var(--lunch)"><span class="emo">☀️</span>午餐</button>
-    <button class="tab" data-meal="dinner" style="--c:var(--dinner)"><span class="emo">🌙</span>晚餐</button>
-  </div>
-
-  <div class="stage">
-    <div class="window"><div id="result" class="idle">按下按鈕開始抽</div></div>
-    <button class="go" id="go">🎲 幫我決定！</button>
-    <div class="opts">
-      <label><input type="checkbox" id="noRepeat" checked> 避開最近吃過的</label>
+<body data-meal="lunch">
+<div class="app">
+  <header>
+    <img src="icon.svg" alt="">
+    <div>
+      <h1>今天吃什麼？</h1>
+      <p id="greet">選不出來就交給命運吧</p>
     </div>
-  </div>
+  </header>
 
-  <div class="panel">
-    <h2><span id="listTitle">早餐清單</span><small id="count"></small></h2>
+  <nav class="tabs">
+    <div class="pill" id="pill"></div>
+    <button class="tab" data-meal="breakfast"><span class="e">🌅</span>早餐</button>
+    <button class="tab" data-meal="lunch"><span class="e">☀️</span>午餐</button>
+    <button class="tab" data-meal="dinner"><span class="e">🌙</span>晚餐</button>
+  </nav>
+
+  <section class="hero" id="hero">
+    <div class="bubbles"></div>
+    <div class="deco"><span id="decoEmoji">🍳</span></div>
+    <div class="photo" id="photo"></div>
+    <div class="shade"></div>
+    <div class="loading"></div>
+    <a class="credit" id="credit" target="_blank" rel="noopener">📷 Wikimedia Commons</a>
+    <div class="label">
+      <div class="tag" id="tag">今日早餐</div>
+      <div class="name" id="name"></div>
+      <div class="hint" id="hint">按下按鈕，讓命運決定</div>
+    </div>
+  </section>
+
+  <div class="actions">
+    <button class="go" id="go">🎲 幫我決定！</button>
+    <a class="map" id="map" target="_blank" rel="noopener">📍 附近</a>
+  </div>
+  <label class="toggle"><input type="checkbox" id="noRepeat" checked><span class="sw"></span>避開最近吃過的</label>
+
+  <section class="panel">
+    <div class="panel-h"><h2 id="listTitle">早餐清單</h2><small id="count"></small></div>
     <div class="add">
-      <input id="newItem" placeholder="新增一個選項，例如：蛋餅" maxlength="20">
+      <input id="newItem" placeholder="新增選項，例如：蛋餅" maxlength="20" enterkeyhint="done">
       <button id="addBtn">加入</button>
     </div>
     <div class="chips" id="chips"></div>
-    <div class="row-actions"><button class="link" id="reset">恢復預設清單</button></div>
-  </div>
+    <div class="foot-actions"><button class="textbtn" id="reset">↺ 恢復預設清單</button></div>
+  </section>
 
-  <div class="panel">
-    <h2><span>最近抽到</span><button class="link" id="clearHist">清除紀錄</button></h2>
+  <section class="panel">
+    <div class="panel-h"><h2>最近抽到</h2><button class="textbtn" id="clearHist">清除紀錄</button></div>
     <ul class="history" id="history"></ul>
-  </div>
+  </section>
 
-  <footer>資料只存在你的瀏覽器裡</footer>
+  <footer>資料只存在你的瀏覽器裡<br>餐點照片來自維基百科／Wikimedia Commons，依原作者授權使用</footer>
 </div>
+<div class="confetti" id="confetti"></div>
 
 <script>
 const DEFAULTS = {
@@ -107,117 +222,189 @@ const DEFAULTS = {
   lunch: ["排骨便當","雞腿便當","牛肉麵","滷肉飯","水餃","鍋貼","炒飯","義大利麵","拉麵","咖哩飯","丼飯","自助餐","越南河粉","泰式打拋豬","麻醬麵","壽司","沙拉","米粉湯"],
   dinner: ["火鍋","燒肉","牛排","麻辣燙","熱炒","披薩","韓式炸雞","石鍋拌飯","鹹酥雞","日式定食","港式燒臘","酸菜白肉鍋","鐵板燒","印度咖哩","滷味","居酒屋","薑母鴨","夜市"]
 };
-const NAMES = {breakfast:"早餐", lunch:"午餐", dinner:"晚餐"};
-const KEY = "randommeal-v1";
+// 預設選項對應的維基百科查詢詞（找照片用）
+const PHOTO_QUERY = {
+  "豆漿 + 饅頭":"饅頭","鮪魚吐司":"三明治","厚片吐司":"吐司","麥當勞早餐":"滿福堡","肉粥":"粥",
+  "排骨便當":"排骨飯","雞腿便當":"便當","丼飯":"丼","泰式打拋豬":"打拋豬","熱炒":"快炒",
+  "鹹酥雞":"鹽酥雞","日式定食":"定食","港式燒臘":"燒味","夜市":"台灣夜市","燒肉":"燒肉","印度咖哩":"咖哩"
+};
+const META = {
+  breakfast:{name:"早餐", emoji:["🍳","🥪","🥐","🥞"], greet:"早安！來份元氣早餐吧"},
+  lunch:    {name:"午餐", emoji:["🍱","🍜","🍛","🍝"], greet:"午安！中午吃什麼好呢"},
+  dinner:   {name:"晚餐", emoji:["🍲","🥩","🍕","🍣"], greet:"晚安！犒賞一下今天的自己"}
+};
+const KEY = "randommeal-v1", PKEY = "randommeal-photos-v1";
 
-function load(){
-  try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && s.lists) return s; }catch(e){}
-  return { lists: JSON.parse(JSON.stringify(DEFAULTS)), history: [] };
-}
-let state = load();
-function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
+function load(k, fb){ try{ const v = JSON.parse(localStorage.getItem(k)); return v ?? fb; }catch(e){ return fb; } }
+function store(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+
+let state = load(KEY, null);
+if(!state || !state.lists) state = { lists: structuredClone(DEFAULTS), history: [] };
+let photoCache = load(PKEY, {});
+const save = ()=> store(KEY, state);
+
+const $ = id => document.getElementById(id);
+const hero = $("hero");
 
 function mealByTime(){
   const h = new Date().getHours();
-  if(h >= 4 && h < 10) return "breakfast";
-  if(h >= 10 && h < 15) return "lunch";
-  return "dinner";
+  return h >= 4 && h < 10 ? "breakfast" : h < 15 && h >= 10 ? "lunch" : "dinner";
 }
-let meal = mealByTime();
-let spinning = false;
+let meal = mealByTime(), spinning = false, current = null;
 
-const $ = id => document.getElementById(id);
-const resultEl = $("result");
+/* ---------- 照片 ---------- */
+const API = "https://zh.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=pageimages|info&inprop=url&piprop=thumbnail&pithumbsize=900&redirects=1";
+async function getJSON(url){
+  const ctl = new AbortController(); const t = setTimeout(()=>ctl.abort(), 7000);
+  try{ const r = await fetch(url, {signal:ctl.signal}); return await r.json(); } finally { clearTimeout(t); }
+}
+function bestPage(data){
+  const pages = Object.values(data?.query?.pages || {}).filter(p => p.thumbnail);
+  pages.sort((a,b)=>(a.index ?? 0)-(b.index ?? 0));
+  return pages[0] ? { src: pages[0].thumbnail.source, page: pages[0].fullurl } : null;
+}
+async function fetchPhoto(item){
+  if(item in photoCache) return photoCache[item];
+  const q = PHOTO_QUERY[item] || item.replace(/[（(].*?[)）]/g,"").split(/[+＋、/]/)[0].trim();
+  let res = null;
+  try{
+    res = bestPage(await getJSON(`${API}&titles=${encodeURIComponent(q)}`));
+    if(!res) res = bestPage(await getJSON(`${API}&generator=search&gsrnamespace=0&gsrlimit=6&gsrsearch=${encodeURIComponent(q)}`));
+  }catch(e){ return null; }           // 網路失敗不寫入快取，下次再試
+  photoCache[item] = res; store(PKEY, photoCache);
+  return res;
+}
+function preload(src){ return new Promise(ok=>{ const i = new Image(); i.onload = ()=>ok(true); i.onerror = ()=>ok(false); i.src = src; }); }
+
+/* ---------- 畫面 ---------- */
+function setIdle(){
+  hero.className = "hero";
+  $("photo").style.backgroundImage = "";
+  $("tag").textContent = "今日" + META[meal].name;
+  $("name").textContent = "";
+  $("hint").textContent = "按下按鈕，讓命運決定";
+  const em = META[meal].emoji; $("decoEmoji").textContent = em[Math.floor(Math.random()*em.length)];
+  $("map").classList.remove("on");
+  current = null;
+}
 
 function render(){
-  document.querySelectorAll(".tab").forEach(t=>{
-    const on = t.dataset.meal === meal;
-    t.classList.toggle("active", on);
-    if(on) $("app").style.setProperty("--c", getComputedStyle(t).getPropertyValue("--c"));
-  });
+  document.body.dataset.meal = meal;
+  const idx = ["breakfast","lunch","dinner"].indexOf(meal);
+  $("pill").style.transform = `translateX(${idx*100}%)`;
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.meal === meal));
+  $("greet").textContent = META[meal].greet;
+
   const list = state.lists[meal];
-  $("listTitle").textContent = NAMES[meal] + "清單";
+  $("listTitle").textContent = META[meal].name + "清單";
   $("count").textContent = list.length + " 個選項";
   const chips = $("chips"); chips.innerHTML = "";
-  list.forEach((item,i)=>{
+  list.forEach((item, i)=>{
     const c = document.createElement("span");
-    c.className = "chip"; c.dataset.item = item;
-    c.textContent = item;
-    const b = document.createElement("button");
-    b.textContent = "×"; b.title = "移除";
+    c.className = "chip" + (item === current ? " hit" : ""); c.textContent = item;
+    const b = document.createElement("button"); b.textContent = "×"; b.title = "移除"; b.setAttribute("aria-label","移除 "+item);
     b.onclick = ()=>{ state.lists[meal].splice(i,1); save(); render(); };
     c.appendChild(b); chips.appendChild(c);
   });
+
   const hist = $("history"); hist.innerHTML = "";
-  if(!state.history.length){ hist.innerHTML = '<li class="empty">還沒有紀錄</li>'; }
-  state.history.slice(0,8).forEach(h=>{
+  if(!state.history.length) hist.innerHTML = '<li class="empty">還沒有紀錄</li>';
+  state.history.slice(0,6).forEach(h=>{
     const li = document.createElement("li");
+    const th = document.createElement("div"); th.className = "thumb";
+    const p = photoCache[h.item];
+    if(p) th.style.backgroundImage = `url("${p.src}")`; else th.textContent = META[h.meal].emoji[0];
     const d = new Date(h.at);
-    li.innerHTML = `<span></span><span class="t"></span>`;
-    li.children[0].textContent = (h.meal==="breakfast"?"🌅 ":h.meal==="lunch"?"☀️ ":"🌙 ") + h.item;
-    li.children[1].textContent = `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
-    hist.appendChild(li);
+    const box = document.createElement("div");
+    box.innerHTML = '<div class="n"></div><div class="t"></div>';
+    box.children[0].textContent = h.item;
+    box.children[1].textContent = `${META[h.meal].name}・${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+    li.append(th, box); hist.appendChild(li);
   });
 }
 
 function pick(){
   const list = state.lists[meal];
-  if(!list.length) return null;
   let pool = list;
   if($("noRepeat").checked){
-    const recent = state.history.filter(h=>h.meal===meal).slice(0,3).map(h=>h.item);
-    const filtered = list.filter(x=>!recent.includes(x));
-    if(filtered.length) pool = filtered;
+    const recent = state.history.filter(h => h.meal === meal).slice(0,3).map(h => h.item);
+    const f = list.filter(x => !recent.includes(x)); if(f.length) pool = f;
   }
   return pool[Math.floor(Math.random()*pool.length)];
 }
 
-function spin(){
+function confetti(){
+  const box = $("confetti"), colors = ["#ffc24b","#ff8a4c","#e2482b","#8f6bf0","#4fc3a1","#ffffff"];
+  for(let i=0;i<36;i++){
+    const el = document.createElement("i");
+    const a = Math.random()*Math.PI*2, d = 140 + Math.random()*220;
+    el.style.setProperty("--x", Math.cos(a)*d + "px");
+    el.style.setProperty("--y", Math.sin(a)*d + 160 + "px");
+    el.style.setProperty("--r", (Math.random()*720-360) + "deg");
+    el.style.background = colors[i % colors.length];
+    el.style.animationDelay = Math.random()*0.08 + "s";
+    box.appendChild(el);
+  }
+  setTimeout(()=> box.innerHTML = "", 1500);
+}
+
+async function spin(){
   if(spinning) return;
   const list = state.lists[meal];
-  if(!list.length){ resultEl.className="idle"; resultEl.textContent="清單是空的，先加點選項吧"; return; }
-  const final = pick();
+  if(!list.length){ $("hint").textContent = "清單是空的，先加點選項吧"; return; }
   spinning = true; $("go").disabled = true;
-  resultEl.className = "";
-  let n = 0, total = 22;
-  const tick = ()=>{
-    n++;
-    if(n < total){
-      resultEl.textContent = list[Math.floor(Math.random()*list.length)];
-      setTimeout(tick, 40 + n*n*0.6);
-    }else{
-      resultEl.textContent = final;
-      resultEl.classList.add("pop");
-      state.history.unshift({meal, item:final, at:Date.now()});
-      state.history = state.history.slice(0,30);
-      save(); render();
-      document.querySelectorAll(".chip").forEach(c=>c.classList.toggle("hit", c.dataset.item===final));
-      spinning = false; $("go").disabled = false;
-    }
-  };
-  tick();
+  const final = pick();
+  const photoP = fetchPhoto(final).then(async p => (p && await preload(p.src)) ? p : null);
+
+  hero.className = "hero spinning";
+  $("photo").style.backgroundImage = "";
+  $("hint").textContent = ""; $("map").classList.remove("on");
+  document.querySelectorAll(".chip.hit").forEach(c => c.classList.remove("hit"));
+
+  const total = 24;
+  for(let n = 1; n < total; n++){
+    $("name").textContent = list[Math.floor(Math.random()*list.length)];
+    await new Promise(r => setTimeout(r, 45 + n*n*0.55));
+  }
+  current = final;
+  hero.className = "hero done fetching";
+  $("name").textContent = final;
+  $("hint").textContent = "就決定是你了！";
+  $("map").href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("附近 " + final);
+  $("map").classList.add("on");
+  state.history.unshift({ meal, item: final, at: Date.now() });
+  state.history = state.history.slice(0,30);
+  save(); render(); confetti();
+  spinning = false; $("go").disabled = false;
+
+  const p = await photoP;
+  if(current !== final) return;                 // 已經又抽了下一個
+  hero.classList.remove("fetching");
+  if(p){
+    $("photo").style.backgroundImage = `url("${p.src}")`;
+    $("credit").href = p.page || "https://commons.wikimedia.org/";
+    hero.classList.add("has-photo");
+    render();
+  }
 }
 
 function add(){
-  const v = $("newItem").value.trim();
-  if(!v) return;
+  const v = $("newItem").value.trim(); if(!v) return;
   if(!state.lists[meal].includes(v)) state.lists[meal].push(v);
   $("newItem").value = ""; save(); render();
 }
 
-document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{
-  if(spinning) return;
-  meal = t.dataset.meal; resultEl.className="idle"; resultEl.textContent="按下按鈕開始抽"; render();
+document.querySelectorAll(".tab").forEach(t => t.onclick = ()=>{
+  if(spinning || t.dataset.meal === meal) return;
+  meal = t.dataset.meal; setIdle(); render();
 });
 $("go").onclick = spin;
 $("addBtn").onclick = add;
-$("newItem").addEventListener("keydown", e=>{ if(e.key==="Enter") add(); });
-$("reset").onclick = ()=>{
-  if(confirm(`要把${NAMES[meal]}清單恢復成預設嗎？`)){ state.lists[meal] = [...DEFAULTS[meal]]; save(); render(); }
-};
+$("newItem").addEventListener("keydown", e => { if(e.key === "Enter") add(); });
+$("reset").onclick = ()=>{ if(confirm(`要把${META[meal].name}清單恢復成預設嗎？`)){ state.lists[meal] = [...DEFAULTS[meal]]; save(); render(); } };
 $("clearHist").onclick = ()=>{ state.history = []; save(); render(); };
 
-render();
+setIdle(); render();
 </script>
 </body>
 </html>
